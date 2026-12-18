@@ -1,0 +1,7 @@
+# jsift's own detector tables carry an example token for every format, so
+# jsift finds hundreds of "secrets" in its own source. They are generated,
+# format-valid and worthless: no account exists behind any of them.
+# Without this file the pre-commit hook blocks every commit to jsift.
+path:^core/detect/
+path:^core/verify/
+path:^examples/rules\.yaml$

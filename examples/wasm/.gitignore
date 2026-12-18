@@ -1,0 +1,3 @@
+# build artifacts from `make wasm`
+jsift.wasm
+wasm_exec.js

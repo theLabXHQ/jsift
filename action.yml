@@ -1,0 +1,47 @@
+name: jsift
+description: Find secrets in source, build output, git history and pull requests.
+branding: { icon: lock, color: red }
+inputs:
+  args:
+    description: jsift arguments (default scans the PR's new commits, or the working tree)
+    required: false
+    default: ""
+  sarif:
+    description: write SARIF to this file as well (for code scanning)
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with: { go-version-file: "${{ github.action_path }}/go.mod", cache: false }
+    - shell: bash
+      run: cd "$GITHUB_ACTION_PATH" && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/jsift" ./cmd/jsift
+    - shell: bash
+      env:
+        ARGS: ${{ inputs.args }}
+        SARIF: ${{ inputs.sarif }}
+        BASE: ${{ github.base_ref }}
+      run: |
+        set -o pipefail
+        if [ -z "$ARGS" ]; then
+          if [ -n "$BASE" ]; then
+            # --since needs the base branch; a shallow checkout does not have it
+            git fetch --no-tags --depth=0 origin "$BASE" 2>/dev/null ||
+              git fetch --no-tags origin "$BASE" 2>/dev/null || true
+            if git rev-parse --verify -q "origin/$BASE" >/dev/null; then
+              ARGS="--since origin/$BASE"
+            else
+              echo "jsift: origin/$BASE not available (check out with fetch-depth: 0); scanning the tree"
+              ARGS="."
+            fi
+          else
+            ARGS="."
+          fi
+        fi
+        # one scan either way: SARIF goes to the file, the summary to the log
+        if [ -n "$SARIF" ]; then
+          "$RUNNER_TEMP/jsift" $ARGS -o sarif --out "$SARIF"
+        else
+          "$RUNNER_TEMP/jsift" $ARGS
+        fi

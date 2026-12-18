@@ -1,0 +1,7 @@
+- id: jsift
+  name: jsift (secrets on staged lines)
+  description: Scan staged files with jsift and block commits that add a secret.
+  entry: jsift --staged -q
+  language: golang
+  pass_filenames: false
+  stages: [pre-commit]

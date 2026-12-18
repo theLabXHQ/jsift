@@ -1,0 +1,35 @@
+# Example jsift user rules (--rules examples/rules.yaml).
+# Every rule must carry examples it matches; jsift refuses rules whose
+# examples fail, so a broken regex never silently stops finding things.
+rules:
+  - id: acme-live-token
+    name: ACME internal API token
+    regex: 'acme_(?:live|test)_[A-Za-z0-9]{32}'
+    keywords: [acme_live_, acme_test_]
+    kind: secret
+    severity: high
+    redact: [10, 4]
+    note: Rotate it in the ACME console, then remove it from the bundle.
+    examples:
+      - 'const client = new Acme("acme_live_Q7rT2mK9xWv4LpZ8nB3cY6hD1fJ5sG0e")'
+      - 'fetch(url, { headers: { "X-Acme-Key": "acme_" + "live_" + "Q7rT2mK9xWv4LpZ8nB3cY6hD1fJ5sG0e" } })'
+    not_match:
+      - acme_live_short
+      - xacme_live_Q7rT2mK9xWv4LpZ8nB3cY6hD1fJ5sG0e
+    verify:                       # run only with --verify (or --verify-only=acme-live-token)
+      url: https://api.acme.example/v1/whoami
+      method: GET                 # GET or HEAD only
+      headers: {Authorization: "Bearer {secret}"}
+      live: [200]
+      revoked: [401, 403]
+      live_body: '"account_id"'   # 200 without this is "unknown", not "live"
+      identity: [account_id, plan, "header:X-Acme-Scopes"]
+
+  - id: internal-service-key
+    name: Internal service key (by context)
+    regex: '[A-Za-z0-9]{40}'
+    context: [internalservice, svc_key]
+    kind: suspicious
+    severity: medium
+    examples:
+      - 'var config = { internalServiceKey: "Hk3mQ9pL2vX7wR4tY8zN1cB6dF0gJ5sA2eU9iO3k" }'

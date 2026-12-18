@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jsift — in-browser scan (WASM)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.3rem; }
+  textarea { width: 100%; min-height: 9rem; font: 13px/1.45 ui-monospace, monospace; box-sizing: border-box; }
+  button { font: inherit; padding: .4rem .9rem; margin: .5rem 0; cursor: pointer; }
+  label { display: inline-block; margin: .3rem 0; }
+  .f { border: 1px solid; border-radius: 6px; padding: .6rem .8rem; margin: .5rem 0; }
+  .f.secret { border-color: #c0392b; }
+  .f.review { border-color: #d68910; }
+  .f.suspicious, .f.intel, .f.public-by-design { opacity: .8; }
+  .det { font-weight: 600; }
+  .kind { font-size: .8rem; padding: .05rem .4rem; border: 1px solid; border-radius: 4px; }
+  code { font: 12px ui-monospace, monospace; word-break: break-all; }
+  #status { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>jsift — in-browser secret scan</h1>
+<p id="status">loading engine…</p>
+
+<p>Paste a script, a page, or a JSON blob and scan it entirely in your browser
+— nothing leaves the page.</p>
+<label>name (picks the pipeline): <input id="name" value="app.js" size="20"></label>
+<textarea id="input">const config = {
+  stripeKey: "sk_live_51Hq8xKJb2mT7vR4nPwYz9QeLcA3dF6gU0sN1oXhVkMiE5tB8jW",
+  aws: { secretAccessKey: "wJ8rXk2Lm9QpZ4vTn6YbC1hD3sF5gA7jK0eR2uIo" }
+};</textarea>
+<br>
+<label><input type="checkbox" id="show" checked> show secrets in full</label>
+<br>
+<button id="scan" disabled>Scan</button>
+<button id="scanPage" disabled>Scan as page bundle (JSON)</button>
+
+<div id="out"></div>
+
+<script src="wasm_exec.js"></script>
+<script>
+const status = document.getElementById('status');
+const out = document.getElementById('out');
+
+(async () => {
+  try {
+    const go = new Go();
+    const resp = await fetch('jsift.wasm');
+    const { instance } = await WebAssembly.instantiateStreaming(resp, go.importObject);
+    go.run(instance);
+    status.textContent = 'engine ready — ' + (globalThis.jsiftVersion || 'jsift-wasm');
+    document.getElementById('scan').disabled = false;
+    document.getElementById('scanPage').disabled = false;
+  } catch (e) {
+    status.textContent = 'failed to load jsift.wasm: ' + e + ' (run `make wasm` and serve this folder over HTTP)';
+  }
+})();
+
+function render(json) {
+  let findings;
+  try { findings = JSON.parse(json); } catch { out.textContent = json; return; }
+  if (findings.error) { out.innerHTML = '<p class="f secret">' + escape(findings.error) + '</p>'; return; }
+  if (!findings.length) { out.innerHTML = '<p>No findings.</p>'; return; }
+  out.innerHTML = findings.map(f => `
+    <div class="f ${f.kind}">
+      <span class="det">${escape(f.detector)}</span>
+      <span class="kind">${escape(f.kind)}</span> · ${escape(f.severity)}
+      <div><code>${escape(f.secret)}</code></div>
+      <div>${escape(f.location.source)}${f.context.key ? ' · key ' + escape(f.context.key) : ''}${f.location.line ? ' · line ' + f.location.line : ''}</div>
+    </div>`).join('');
+}
+function escape(s) { return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+document.getElementById('scan').onclick = () => {
+  const name = document.getElementById('name').value || 'input.txt';
+  const content = document.getElementById('input').value;
+  const show = document.getElementById('show').checked;
+  render(jsiftScan(name, content, show));
+};
+document.getElementById('scanPage').onclick = () => {
+  const content = document.getElementById('input').value;
+  const show = document.getElementById('show').checked;
+  render(jsiftScanPage(content, show));
+};
+</script>
+</body>
+</html>

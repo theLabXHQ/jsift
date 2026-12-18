@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>jsift</title>
+<link rel="stylesheet" href="/app.css">
+<body>
+<header class="bar">
+  <form id="form" class="wrap" autocomplete="off">
+    <a class="mark" href="" aria-label="jsift, start over">jsift</a>
+    <input id="target" name="target" type="text" spellcheck="false"
+      placeholder="https://example.com or a link to a script"
+      aria-label="Link to scan">
+    <button id="go" type="submit">Scan</button>
+  </form>
+  <div class="wrap opts">
+    <label><input id="o-audit" type="checkbox"> Read headers and TLS</label>
+    <label><input id="o-verify" type="checkbox"> Ask the provider whether keys are live</label>
+    <span id="meta" class="mute"></span>
+  </div>
+</header>
+<main id="main" class="wrap"></main>
+<script src="/app.js"></script>
